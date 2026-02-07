@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verifikasli Generator - Tech Edition</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                        }
+                    },
+                    fontFamily: {
+                        condensed: ['"Roboto Condensed"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- JSPDF for PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- QRCode Generator (Type-I for Vector Calculation) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Roboto+Condensed:wght@400;700&family=Space+Grotesk:wght@300;400;600;700&display=swap');
+        
+        body { 
+            font-family: 'Space Grotesk', sans-serif; 
+            transition: background-color 0.3s, color 0.3s;
+        }
+        
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        .font-condensed { font-family: 'Roboto Condensed', sans-serif; }
+        
+        /* Background Gradients */
+        .bg-gradient-main {
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(34, 197, 94, 0.08) 0%, transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.08) 0%, transparent 25%);
+        }
+        html:not(.dark) .bg-gradient-main {
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(34, 197, 94, 0.05) 0%, transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.05) 0%, transparent 25%);
+        }
+
+        .tech-card { transition: all 0.3s ease; }
+        html.dark .tech-card {
+            background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.1); box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
+        }
+        html:not(.dark) .tech-card {
+            background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(203, 213, 225, 0.6); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+        }
+
+        .grid-bg { background-size: 40px 40px; }
+        html.dark .grid-bg {
+            background-image: linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px); background-color: #0b1120;
+        }
+        html:not(.dark) .grid-bg {
+            background-image: linear-gradient(to right, rgba(148, 163, 184, 0.2) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.2) 1px, transparent 1px); background-color: #f1f5f9;
+        }
+
+        .loader {
+            border: 2px solid rgba(34, 197, 94, 0.1); border-left-color: #22c55e; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .btn-neon { position: relative; overflow: hidden; transition: all 0.3s ease; }
+        .btn-neon:hover { box-shadow: 0 0 20px rgba(34, 197, 94, 0.4); border-color: rgba(34, 197, 94, 0.8); }
+        .theme-toggle-icon { transition: transform 0.5s cubic-bezier(0.4, 0.0, 0.2, 1); }
+        .rotate-icon { transform: rotate(180deg); }
+        #preview-qr svg, #modal-qr svg { width: 100%; height: 100%; }
+
+        .scratch-foil {
+            background: linear-gradient(135deg, #e2e2e2 0%, #9ca3af 25%, #d1d5db 50%, #9ca3af 75%, #e2e2e2 100%);
+            background-size: 200% 200%; animation: shimmer 3s infinite linear; border: 1px solid #6b7280;
+        }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-green-500 selection:text-white bg-slate-50 text-slate-800 dark:bg-[#0f172a] dark:text-slate-300 bg-gradient-main">
+
+    <!-- Header -->
+    <header class="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3 group cursor-default">
+                <div class="w-8 h-8 rounded bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-green-500/20 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-check-double text-white text-sm"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-wider text-slate-800 dark:text-slate-100 leading-none">VERIFIK<span class="text-green-600 dark:text-green-400">ASLI</span></h1>
+                    <span class="text-[10px] text-slate-500 font-mono tracking-[0.1em] uppercase">Generator System by FruityLogic</span>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <button onclick="app.toggleTheme()" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-colors focus:outline-none" title="Toggle Light/Dark Mode">
+                    <i id="themeIcon" class="fa-solid fa-moon text-lg theme-toggle-icon"></i>
+                </button>
+                <div class="h-8 w-[1px] bg-slate-300 dark:bg-slate-700 hidden sm:block"></div>
+                <div class="hidden sm:flex flex-col items-end">
+                    <span class="text-[10px] text-slate-500 uppercase tracking-widest">Paper Layout</span>
+                    <span class="text-xs font-mono font-bold text-green-600 dark:text-green-400">CUSTOM 31x45 CM</span>
+                </div>
+                <div class="text-xs font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-full">
+                    <span class="w-2 h-2 rounded-full bg-green-500 inline-block mr-2 animate-pulse"></span>ONLINE
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 h-full">
+            
+            <!-- Left Panel -->
+            <div class="lg:col-span-4 space-y-6 flex flex-col">
+                <div class="tech-card rounded-xl p-1 overflow-hidden">
+                    <div class="bg-slate-50/50 dark:bg-slate-900/50 px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center transition-colors">
+                        <h2 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest"><i class="fa-solid fa-ruler-combined mr-2 text-green-600 dark:text-green-500"></i>Spesifikasi</h2>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-500 border border-slate-300 dark:border-slate-700 font-bold">LOCKED</span>
+                    </div>
+                    <div class="p-5 space-y-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-white/50 dark:bg-slate-800/40 p-3 rounded border border-slate-200 dark:border-slate-700/50 transition-colors">
+                                <div class="text-[10px] text-slate-500 uppercase mb-1">Dimensi Kertas</div>
+                                <div class="font-mono text-sm font-bold text-slate-700 dark:text-white">310<span class="text-slate-400 mx-1">x</span>450 <span class="text-[10px] text-slate-500">mm</span></div>
+                            </div>
+                            <div class="bg-white/50 dark:bg-slate-800/40 p-3 rounded border border-slate-200 dark:border-slate-700/50 transition-colors">
+                                <div class="text-[10px] text-slate-500 uppercase mb-1">Ukuran Stiker</div>
+                                <div class="font-mono text-sm font-bold text-slate-700 dark:text-white">15<span class="text-slate-400 mx-1">x</span>20 <span class="text-[10px] text-slate-500">mm</span></div>
+                            </div>
+                        </div>
+                        <div class="relative pt-2">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-500">Kapasitas Layout</span>
+                                <span class="text-green-600 dark:text-green-400 font-mono">276 Unit</span>
+                            </div>
+                            <div class="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                                <div class="bg-gradient-to-r from-green-400 to-emerald-500 h-1.5 rounded-full" style="width: 100%"></div>
+                            </div>
+                            <div class="flex justify-between text-[10px] text-slate-500 dark:text-slate-600 mt-1 font-mono">
+                                <span>16 Kolom</span>
+                                <span>18 Baris</span>
+                            </div>
+                        </div>
+                        <div class="flex gap-2 text-[10px] text-slate-500 bg-slate-100 dark:bg-slate-900/30 p-2 rounded border border-dashed border-slate-300 dark:border-slate-700">
+                            <i class="fa-solid fa-font mt-0.5 text-green-500"></i>
+                            <p>Font: <span class="font-bold">Roboto Condensed</span>. Layout: Hybrid Scratch.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tech-card rounded-xl p-1 flex-grow flex flex-col">
+                     <div class="bg-slate-50/50 dark:bg-slate-900/50 px-5 py-3 border-b border-slate-200 dark:border-slate-800 transition-colors">
+                        <h2 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest"><i class="fa-solid fa-microchip mr-2 text-green-600 dark:text-green-500"></i>Kontrol Generator</h2>
+                    </div>
+                    <div class="p-5 flex-grow flex flex-col gap-5">
+                        <!-- Prefix Input -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 uppercase">Prefix ID <span class="text-slate-400 dark:text-slate-600 font-normal normal-case">(Opsional, Max 5 Char)</span></label>
+                            <div class="relative group">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i class="fa-solid fa-tag text-slate-400 group-focus-within:text-green-500 transition-colors"></i>
+                                </div>
+                                <input type="text" id="prefixInput" value="ID-" 
+                                    class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm rounded-lg focus:ring-1 focus:ring-green-500 focus:border-green-500 block w-full pl-10 p-3 font-mono placeholder-slate-400 transition-colors uppercase" 
+                                    placeholder="ABCD-" maxlength="5">
+                            </div>
+                        </div>
+
+                        <!-- Error Correction -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 uppercase">
+                                Error Correction <span class="text-slate-400 dark:text-slate-600 font-normal normal-case">(Ketahanan Data)</span>
+                            </label>
+                            <div class="relative group">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i class="fa-solid fa-shield-virus text-slate-400 group-focus-within:text-green-500 transition-colors"></i>
+                                </div>
+                                <select id="eccInput" onchange="app.updateConfig()" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm rounded-lg focus:ring-1 focus:ring-green-500 focus:border-green-500 block w-full pl-10 p-3 font-mono transition-colors cursor-pointer">
+                                    <option value="L">Level L - Low (7% Recovery)</option>
+                                    <option value="M">Level M - Medium (15% Recovery)</option>
+                                    <option value="Q">Level Q - Quartile (25% Recovery)</option>
+                                    <option value="H" selected>Level H - High (30% Recovery)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Scratch Toggle -->
+                        <div class="flex items-center justify-between p-3 rounded-lg bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-eraser text-slate-500"></i>
+                                <span class="text-xs font-bold text-slate-600 dark:text-slate-400">Simulasi Scratch Layer</span>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="scratchToggle" class="sr-only peer" onchange="app.toggleScratchLayer()">
+                                <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-green-300 dark:peer-focus:ring-green-800 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-green-600"></div>
+                            </label>
+                        </div>
+
+                        <button id="generateBtn" onclick="app.generateBatch()" 
+                            class="btn-neon w-full bg-green-600 hover:bg-green-500 text-white font-bold py-4 px-4 rounded-lg flex items-center justify-center gap-3 border border-green-400/20 mt-2 group shadow-md dark:shadow-none">
+                            <span id="btnIcon" class="bg-white/20 p-1.5 rounded-md"><i class="fa-solid fa-bolt text-xs"></i></span>
+                            <span id="btnText" class="tracking-wider text-sm">INITIATE SEQUENCE</span>
+                        </button>
+                        
+                        <div id="downloadPanel" class="mt-auto pt-6 border-t border-slate-200 dark:border-slate-800 opacity-50 pointer-events-none transition-all duration-500 space-y-3">
+                             <div class="flex items-center gap-2 mb-2">
+                                <div class="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_10px_#22c55e]"></div>
+                                <span class="text-xs font-mono text-green-600 dark:text-green-400">DATA READY FOR EXPORT</span>
+                             </div>
+                             <div class="grid grid-cols-2 gap-3">
+                                <button onclick="app.downloadPDF()" class="group relative overflow-hidden bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-green-500/50 text-slate-600 dark:text-slate-300 rounded-lg p-3 transition-all shadow-sm dark:shadow-none">
+                                    <div class="flex flex-col items-center gap-1">
+                                        <i class="fa-solid fa-file-pdf text-xl text-green-600 group-hover:scale-110 transition-transform"></i>
+                                        <span class="text-[10px] font-bold mt-1">VECTOR PDF</span>
+                                    </div>
+                                    <div class="absolute inset-0 bg-green-500/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                </button>
+                                <button onclick="app.downloadCSV()" class="group relative overflow-hidden bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-green-500/50 text-slate-600 dark:text-slate-300 rounded-lg p-3 transition-all shadow-sm dark:shadow-none">
+                                     <div class="flex flex-col items-center gap-1">
+                                        <i class="fa-solid fa-database text-xl text-green-500 group-hover:scale-110 transition-transform"></i>
+                                        <span class="text-[10px] font-bold mt-1">RAW CSV</span>
+                                    </div>
+                                    <div class="absolute inset-0 bg-green-500/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                </button>
+                             </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Preview (Sticky) -->
+            <div class="lg:col-span-8 lg:sticky lg:top-8 lg:h-[calc(100vh-4rem)] min-h-[500px]">
+                <div class="tech-card rounded-xl h-full flex flex-col border border-slate-200 dark:border-slate-700 overflow-hidden relative transition-colors">
+                    <div class="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-green-500/50 rounded-tl-md"></div>
+                    <div class="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-green-500/50 rounded-tr-md"></div>
+                    <div class="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-green-500/50 rounded-bl-md"></div>
+                    <div class="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-green-500/50 rounded-br-md"></div>
+
+                    <div class="bg-white/90 dark:bg-slate-900/80 px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center backdrop-blur-sm z-10 transition-colors">
+                        <div class="flex items-center gap-3">
+                             <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                             <h3 class="font-bold text-slate-700 dark:text-slate-200 tracking-wide text-sm">LIVE PREVIEW</h3>
+                        </div>
+                        <div class="flex gap-3">
+                             <div class="flex items-center gap-1.5 px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                                <i class="fa-solid fa-qrcode"></i> <span id="label-ecc">LEVEL H</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                                <i class="fa-solid fa-file-invoice"></i> PORTRAIT
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex-grow grid-bg relative overflow-auto flex flex-col lg:flex-row items-center lg:items-start justify-center gap-8 lg:gap-24 p-8 transition-colors duration-300">
+                        
+                        <!-- Floating Detail Card (Single Sticker) -->
+                        <div class="relative z-20 group lg:mt-8">
+                            <div onclick="app.openModal()" class="bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-600/50 rounded-lg p-3 shadow-xl w-[200px] transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 cursor-pointer">
+                                <div class="text-[10px] text-green-600 dark:text-green-500 font-mono mb-2 uppercase flex justify-between items-center">
+                                    <span>Single Unit (15x20)</span>
+                                    <i class="fa-solid fa-magnifying-glass-plus text-xs opacity-50"></i>
+                                </div>
+                                <div class="bg-white p-1 rounded-sm shadow-inner relative overflow-hidden group/inner border border-slate-100 dark:border-transparent flex justify-center">
+                                     <!-- Sticker Simulation (Vertical) -->
+                                    <div class="aspect-[3/4] w-[120px] bg-white flex flex-col items-center relative border border-red-500 rounded-md shadow-sm overflow-hidden p-0 font-condensed">
+                                        <!-- Header: Brand Logo + Text Simulator -->
+                                        <div class="w-full flex items-center justify-center gap-1 mt-0.5 mb-2 relative z-20" style="height: 25px;">
+                                            <div class="w-4 h-4 bg-slate-800 rounded-sm flex items-center justify-center">
+                                                <i class="fa-solid fa-star text-[8px] text-white"></i>
+                                            </div>
+                                            <div class="flex flex-col">
+                                                <div class="text-[8px] font-bold text-slate-800 leading-none">BRAND</div>
+                                                <div class="text-[5px] text-slate-500 leading-none">OFFICIAL</div>
+                                            </div>
+                                        </div>
+
+                                        <!-- ID -->
+                                        <div class="w-full text-center relative z-20">
+                                            <!-- Size 9px to match PIN -->
+                                            <div class="font-condensed font-bold text-[9px] text-black leading-none tracking-tight">
+                                                <span id="preview-id">ID-READY</span>
+                                            </div>
+                                        </div>
+                                        <!-- QR -->
+                                        <div id="preview-qr" class="w-[66px] h-[66px] flex-shrink-0 z-0 mt-1"></div>
+                                        
+                                        <!-- PIN (Updated: Single Line, 9px) -->
+                                        <div class="w-full text-center mt-auto pb-1.5 relative z-0 px-1">
+                                            <div class="font-condensed font-bold text-[9px] text-black leading-none tracking-tight">
+                                                PIN: <span id="preview-pin">********</span>
+                                            </div>
+                                        </div>
+                                        
+                                        <!-- Scratch Overlay (50% from top) -->
+                                        <div id="preview-scratch-layer" class="hidden absolute top-[53%] left-0 right-0 bottom-0 scratch-foil z-10 opacity-95 shadow-[0_-2px_4px_rgba(0,0,0,0.1)] flex items-center justify-center">
+                                            <span class="text-[8px] text-slate-500 font-bold opacity-50 rotate-12">GOSOK DISINI</span>
+                                        </div>
+                                        <div class="absolute top-0 left-0 w-full h-1 bg-green-400/20 shadow-[0_0_10px_rgba(74,222,128,0.5)] opacity-0 group-hover/inner:opacity-100 animate-[scan_2s_linear_infinite] pointer-events-none z-20"></div>
+                                    </div>
+                                </div>
+                                <div class="text-[10px] text-center text-slate-500 mt-2 font-bold group-hover:text-green-500 transition-colors">
+                                    <i class="fa-solid fa-hand-pointer mr-1"></i> Klik untuk Perbesar
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Main Sheet Layout -->
+                        <div class="relative z-10 transform transition-transform duration-500 hover:scale-[1.02]">
+                             <div class="text-center mb-4">
+                                <span class="text-[10px] font-mono text-slate-500 dark:text-slate-500 bg-white/50 dark:bg-slate-900/50 px-3 py-1 rounded-full border border-slate-200 dark:border-slate-800 backdrop-blur-sm">
+                                    SHEET: 310mm x 450mm (Portrait)
+                                </span>
+                            </div>
+                            <div class="bg-white shadow-[0_5px_30px_rgba(0,0,0,0.1)] dark:shadow-[0_0_50px_rgba(0,0,0,0.5)] p-0 relative transition-shadow" 
+                                 style="width: 310px; height: 450px; max-width: 100%;">
+                                <div id="grid-preview-container" class="grid w-full h-full p-0.5"
+                                     style="grid-template-columns: repeat(16, 1fr); gap: 1px; padding: 11px 5px;">
+                                </div>
+                                <div class="absolute -top-6 left-0 w-full flex justify-between text-[8px] text-slate-400 dark:text-slate-600 font-mono">
+                                    <span>0</span><span>155mm</span><span>310mm</span>
+                                </div>
+                                <div class="absolute top-0 -left-6 h-full flex flex-col justify-between text-[8px] text-slate-400 dark:text-slate-600 font-mono">
+                                    <span>0</span><span>225mm</span><span>450mm</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ZOOM MODAL -->
+    <div id="zoom-modal" class="fixed inset-0 z-[100] hidden" role="dialog" aria-modal="true">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-md transition-opacity" onclick="app.closeModal()"></div>
+        <div class="relative z-10 flex min-h-screen items-center justify-center p-4">
+            <div class="bg-white p-2 rounded-lg shadow-2xl transform transition-all scale-100 relative">
+                <button onclick="app.closeModal()" class="absolute -top-12 right-0 text-white hover:text-red-400 transition-colors">
+                    <i class="fa-solid fa-xmark text-2xl"></i>
+                </button>
+                <div class="w-[300px] h-[400px] bg-white flex flex-col items-center pt-2 pb-4 relative border-2 border-red-500 rounded-lg shadow-sm overflow-hidden font-condensed">
+                     
+                     <!-- Header Simulation in Modal -->
+                     <div class="w-full flex items-center justify-center gap-3 mt-3 mb-3 relative z-20">
+                        <div class="w-10 h-10 bg-slate-800 rounded flex items-center justify-center">
+                            <i class="fa-solid fa-star text-xl text-white"></i>
+                        </div>
+                        <div class="flex flex-col text-left">
+                            <div class="text-[20px] font-bold text-slate-800 leading-none">BRAND</div>
+                            <div class="text-[12px] text-slate-500 leading-none">OFFICIAL</div>
+                        </div>
+                     </div>
+
+                     <!-- ID (20px to match PIN) -->
+                     <div class="font-condensed font-bold text-[20px] text-black leading-none tracking-tight mb-2 relative z-20">
+                        <span id="modal-id">ID-READY</span>
+                     </div>
+                     
+                     <div id="modal-qr" class="w-[170px] h-[170px] flex-shrink-0 z-0 mt-2"></div>
+                     
+                     <!-- PIN Area (Single Line, 20px) -->
+                     <div class="w-full text-center mt-auto pb-6 relative z-0 px-4">
+                        <div class="font-condensed font-bold text-[20px] text-black leading-none tracking-widest">
+                            PIN: <span id="modal-pin">********</span>
+                        </div>
+                     </div>
+                     
+                     <div id="modal-scratch-layer" class="hidden absolute top-[53%] left-0 right-0 bottom-0 scratch-foil z-10 opacity-95 flex items-center justify-center shadow-[0_-4px_10px_rgba(0,0,0,0.1)]">
+                        <span class="text-[14px] text-slate-500 font-bold opacity-50 rotate-12">GOSOK DISINI</span>
+                     </div>
+                     <div class="absolute top-0 left-0 w-full h-2 bg-green-400/20 shadow-[0_0_15px_rgba(74,222,128,0.5)] animate-[scan_2s_linear_infinite] pointer-events-none z-20"></div>
+                </div>
+                <div class="text-center mt-4">
+                    <span class="inline-flex items-center rounded-md bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">High Resolution Preview</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CONFIG = {
+            paper: { width: 310, height: 450 },
+            sticker: { width: 15, height: 20, gap: 4 },
+            grid: { cols: 16, rows: 18, total: 288 },
+            qr: { size: 9, level: 'H' } 
+        };
+
+        const { jsPDF } = window.jspdf;
+
+        const Utils = {
+            generateID: (length = 8, prefix = '') => {
+                const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                let result = '';
+                const generateLen = length - prefix.length;
+                for (let i = 0; i < generateLen; i++) {
+                    result += chars.charAt(Math.floor(Math.random() * chars.length));
+                }
+                return prefix + result;
+            },
+            
+            generatePIN: (length = 8) => {
+                const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                let result = '';
+                for (let i = 0; i < length; i++) {
+                    result += chars.charAt(Math.floor(Math.random() * chars.length));
+                }
+                return result;
+            },
+
+            sleep: (ms) => new Promise(resolve => setTimeout(resolve, ms))
+        };
+
+        const app = {
+            batchData: [],
+            isGenerated: false,
+            isDark: false, 
+
+            init: () => {
+                app.checkTheme();
+                app.renderGridPreview();
+                app.updatePreview({ id: "ID-DEMO", pin: "12345678" });
+            },
+
+            // Update configuration based on inputs
+            updateConfig: () => {
+                const ecc = document.getElementById('eccInput').value;
+                CONFIG.qr.level = ecc;
+                document.getElementById('label-ecc').innerText = `LEVEL ${ecc}`;
+                if (app.batchData.length > 0) {
+                    app.updatePreview(app.batchData[0]);
+                } else {
+                    app.updatePreview({ id: "ID-DEMO", pin: "12345678" });
+                }
+            },
+
+            openModal: () => {
+                document.getElementById('zoom-modal').classList.remove('hidden');
+                document.body.style.overflow = 'hidden'; 
+            },
+
+            closeModal: () => {
+                document.getElementById('zoom-modal').classList.add('hidden');
+                document.body.style.overflow = '';
+            },
+
+            toggleScratchLayer: () => {
+                const isChecked = document.getElementById('scratchToggle').checked;
+                const layers = [
+                    document.getElementById('preview-scratch-layer'),
+                    document.getElementById('modal-scratch-layer')
+                ];
+                layers.forEach(el => {
+                    if(isChecked) el.classList.remove('hidden');
+                    else el.classList.add('hidden');
+                });
+            },
+
+            checkTheme: () => {
+                if (localStorage.getItem('theme') === 'dark') {
+                    app.setTheme(true);
+                } else {
+                    app.setTheme(false);
+                }
+            },
+
+            toggleTheme: () => {
+                app.setTheme(!app.isDark);
+            },
+
+            setTheme: (isDark) => {
+                app.isDark = isDark;
+                const html = document.documentElement;
+                const icon = document.getElementById('themeIcon');
+                
+                icon.classList.remove('rotate-icon');
+                void icon.offsetWidth; 
+                icon.classList.add('rotate-icon');
+
+                if (isDark) {
+                    html.classList.add('dark');
+                    localStorage.setItem('theme', 'dark');
+                    icon.classList.remove('fa-sun');
+                    icon.classList.add('fa-moon');
+                } else {
+                    html.classList.remove('dark');
+                    localStorage.setItem('theme', 'light');
+                    icon.classList.remove('fa-moon');
+                    icon.classList.add('fa-sun');
+                }
+                
+                if(app.isGenerated) {
+                   app.refreshGridColors();
+                } else {
+                    app.renderGridPreview();
+                }
+            },
+
+            renderGridPreview: () => {
+                const container = document.getElementById('grid-preview-container');
+                let html = '';
+                const emptyColor = app.isDark ? 'bg-slate-200' : 'bg-slate-200'; 
+                for(let i=0; i<CONFIG.grid.total; i++) {
+                    html += `<div class="${emptyColor} w-full h-full rounded-[1px]"></div>`;
+                }
+                container.innerHTML = html;
+            },
+
+            refreshGridColors: () => {
+                const container = document.getElementById('grid-preview-container');
+                let gridHtml = '';
+                const activeClass = 'bg-green-100 border-[0.5px] border-green-300';
+                for (let i = 0; i < CONFIG.grid.total; i++) {
+                    gridHtml += `<div class="${activeClass} w-full h-full"></div>`;
+                }
+                container.innerHTML = gridHtml;
+            },
+
+            generateBatch: async () => {
+                const btn = document.getElementById('generateBtn');
+                const btnText = document.getElementById('btnText');
+                const btnIcon = document.getElementById('btnIcon');
+                
+                btn.disabled = true;
+                btn.classList.add('opacity-75', 'cursor-not-allowed');
+                btnIcon.innerHTML = '<div class="loader"></div>';
+                btnText.innerText = 'PROCESSING...';
+
+                await Utils.sleep(200);
+
+                const prefix = document.getElementById('prefixInput').value.toUpperCase();
+                app.updateConfig(); 
+
+                app.batchData = [];
+                
+                for (let i = 0; i < CONFIG.grid.total; i++) {
+                    const pin = Utils.generatePIN(8);
+                    app.batchData.push({
+                        id: Utils.generateID(8, prefix),
+                        pin: pin,
+                        index: i + 1
+                    });
+                }
+                
+                app.refreshGridColors();
+                app.updatePreview(app.batchData[0]);
+
+                const panel = document.getElementById('downloadPanel');
+                panel.classList.remove('opacity-50', 'pointer-events-none');
+                panel.classList.add('opacity-100');
+                
+                app.isGenerated = true;
+
+                btn.disabled = false;
+                btn.classList.remove('opacity-75', 'cursor-not-allowed');
+                btnIcon.innerHTML = '<i class="fa-solid fa-rotate text-xs"></i>';
+                btnText.innerText = 'REGENERATE BATCH';
+            },
+
+            updatePreview: (data) => {
+                document.getElementById('preview-id').innerText = data.id;
+                document.getElementById('preview-pin').innerText = data.pin;
+                const qrContainer = document.getElementById('preview-qr');
+                
+                document.getElementById('modal-id').innerText = data.id;
+                document.getElementById('modal-pin').innerText = data.pin;
+                const modalQrContainer = document.getElementById('modal-qr');
+
+                qrContainer.innerHTML = '';
+                modalQrContainer.innerHTML = '';
+
+                const qr = qrcode(0, CONFIG.qr.level);
+                qr.addData(`${data.id}|${data.pin}`);
+                qr.make();
+                
+                const svgString = qr.createSvgTag({ scalable: true });
+                qrContainer.innerHTML = svgString;
+                modalQrContainer.innerHTML = svgString;
+            },
+
+            downloadPDF: () => {
+                if (!app.isGenerated) return;
+                
+                const doc = new jsPDF({
+                    orientation: 'portrait', 
+                    unit: 'mm',
+                    format: [310, 450] 
+                });
+
+                const startX = 5;
+                const startY = 11;
+                
+                const colStep = CONFIG.sticker.width + CONFIG.sticker.gap;
+                const rowStep = CONFIG.sticker.height + CONFIG.sticker.gap;
+
+                let col = 0;
+                let row = 0;
+
+                // UPDATED: Use Helvetica for Condensed look in PDF
+                doc.setFont("helvetica", "bold");
+                
+                const drawVectorQR = (text, x, y, size) => {
+                    const qr = qrcode(0, CONFIG.qr.level);
+                    qr.addData(text);
+                    qr.make();
+                    const moduleCount = qr.getModuleCount();
+                    const boxSize = size / moduleCount;
+                    doc.setFillColor(0, 0, 0);
+                    for (let r = 0; r < moduleCount; r++) {
+                        for (let c = 0; c < moduleCount; c++) {
+                            if (qr.isDark(r, c)) {
+                                doc.rect(x + (c * boxSize), y + (r * boxSize), boxSize, boxSize, 'F');
+                            }
+                        }
+                    }
+                };
+
+                app.batchData.forEach((item) => {
+                    const x = startX + (col * colStep);
+                    const y = startY + (row * rowStep);
+
+                    doc.setDrawColor(255, 0, 0); 
+                    doc.setLineWidth(0.1); 
+                    doc.roundedRect(x, y, CONFIG.sticker.width, CONFIG.sticker.height, 1.5, 1.5, 'S');
+
+                    const centerX = x + (CONFIG.sticker.width / 2);
+
+                    // 1. BRAND AREA
+                    doc.setFillColor(50, 50, 50);
+                    doc.rect(x + 2, y + 1.0, 3, 3, 'F'); 
+                    doc.setTextColor(0, 0, 0);
+                    
+                    doc.setFontSize(3.5); 
+                    doc.text("BRAND", x + 5.5, y + 2.3); 
+                    doc.setFontSize(2.5);
+                    doc.text("OFFICIAL", x + 5.5, y + 3.3); 
+
+                    // 2. ID (Size 4.5 to match PIN)
+                    doc.setFontSize(4.5); 
+                    doc.text(item.id, centerX, y + 5.8, { align: 'center' }); 
+
+                    // 3. QR
+                    const qrX = x + 3.0; 
+                    const qrY = y + 6.5; 
+                    drawVectorQR(`${item.id}|${item.pin}`, qrX, qrY, CONFIG.qr.size);
+
+                    // 4. PIN (Size 4.5 to match ID)
+                    doc.setFontSize(4.5); 
+                    doc.text(`PIN: ${item.pin}`, centerX, y + 18.0, { align: 'center' }); 
+
+                    col++;
+                    if (col >= CONFIG.grid.cols) {
+                        col = 0;
+                        row++;
+                    }
+                });
+
+                doc.save('verifikasli_portrait_31x45.pdf');
+            },
+
+            downloadCSV: () => {
+                if (!app.isGenerated) return;
+                let csvContent = "data:text/csv;charset=utf-8,";
+                csvContent += "Index,ID,PIN,Full_Data_String\n";
+                app.batchData.forEach((row) => {
+                    csvContent += `${row.index},${row.id},${row.pin},${row.id}|${row.pin}\n`;
+                });
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", "verifikasli_db_raw.csv");
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        };
+
+        app.init();
+    </script>
+</body>
+</html>
